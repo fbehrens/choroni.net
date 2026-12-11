@@ -3,3 +3,5 @@ dist/
 .astro/
 .wrangler/
 .DS_Store
+.dev.vars
+src/worker/worker-configuration.d.ts

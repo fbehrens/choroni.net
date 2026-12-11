@@ -1,6 +1,43 @@
 {
   "name": "choroni",
+  "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
-  "routes": [{ "pattern": "choroni.aufb.de", "custom_domain": true }]
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"],
+  },
+  "routes": [{ "pattern": "choroni.aufb.de", "custom_domain": true }],
+  "observability": { "enabled": true },
+
+  // Bookings database. Create once with: npx wrangler d1 create choroni-bookings
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "choroni-bookings",
+      "database_id": "f71067a6-2f3b-4166-929d-dcd5a612be23",
+      "migrations_dir": "migrations",
+    },
+  ],
+
+  // Cloudflare Email Sending (domain must be onboarded: npx wrangler email sending enable aufb.de).
+  // Prototype: disabled, MAIL_MODE=stub shows the emails as popups instead.
+  // "send_email": [{ "name": "EMAIL" }],
+
+  // Expire unpaid booking requests
+  "triggers": { "crons": ["17 * * * *"] },
+
+  "vars": {
+    "MAIL_MODE": "stub",
+    // PROTOTYPE: admin pages without login. Remove once Cloudflare Access is set up.
+    "DEV_ADMIN_EMAIL": "prototipo-sin-login",
+    "MAIL_FROM": "reservas@choroni.aufb.de",
+    "MAIL_REPLY_TO": "",
+    "RECEPTION_EMAIL": "",
+    // Cloudflare Access (Zero Trust) app protecting /admin and /api/admin
+    "ACCESS_TEAM_DOMAIN": "TODO.cloudflareaccess.com",
+    "ACCESS_AUD": "TODO",
+  },
+  // Secrets (npx wrangler secret put …): TURNSTILE_SECRET (optional)
 }

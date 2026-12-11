@@ -9,7 +9,7 @@ interface Props { lang: Lang; page: Page; title?: string; description?: string }
 const { lang, page, title, description } = Astro.props;
 const t = ui[lang];
 const fullTitle = title ? `${title} · ${t.meta.title}` : t.meta.title;
-const nav: Page[] = ['hostal-nova-colonial', 'casa-nova', 'prices', 'location', 'contact'];
+const nav: Page[] = ['hostal-nova-colonial', 'casa-nova', 'prices', 'location', 'contact', 'book'];
 const site = Astro.site!;
 ---
 <!doctype html>

@@ -1,0 +1,49 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Pagos pendientes" page="payments">
+  <h1>Pagos pendientes</h1>
+  <p class="muted">Solicitudes sin confirmar. Busque el código que el huésped puso como referencia del pago y confirme la reserva –
+    el huésped recibe un correo de confirmación. Las solicitudes vencen solas después del plazo de pago.</p>
+  <p><input id="q" type="search" placeholder="Buscar código, nombre, correo…" size="34" /></p>
+  <div id="list" class="table-wrap"></div>
+</Admin>
+
+<script>
+  import { showMails } from '../../scripts/mail-popup';
+  import { api, esc, fmtDate, house, nights, roomLabel, rooms, showWho, type Booking } from '../../scripts/admin';
+  const list = document.getElementById('list')!, q = document.getElementById('q') as HTMLInputElement;
+
+  async function load() {
+    const [all, data] = await Promise.all([rooms(), api<Booking[]>('GET', `/bookings?status=requested&q=${encodeURIComponent(q.value)}`)]);
+    if (!data) return;
+    if (!data.length) { list.innerHTML = '<p class="notice soft">No hay solicitudes pendientes.</p>'; return; }
+    list.innerHTML = `<table class="prices admin-table"><thead><tr>
+      <th>Código</th><th>Huésped</th><th>Habitación</th><th>Fechas</th><th>Abono</th><th>Total</th><th>Recibida</th><th></th></tr></thead><tbody>
+      ${data.map((b) => `<tr>
+        <td class="code">${esc(b.code)}</td>
+        <td>${esc(b.name)}<br><span class="small muted">${esc(b.email)} ${esc(b.phone)}</span></td>
+        <td>${esc(house(all, b.room))}<br>${esc(roomLabel(all, b))}</td>
+        <td>${fmtDate(b.check_in)} →<br>${fmtDate(b.check_out)} (${nights(b)} n)</td>
+        <td><strong>US$ ${b.deposit}</strong></td><td>US$ ${b.total}</td>
+        <td class="small">${esc(b.created_at)} UTC</td>
+        <td class="actions"><button class="btn small" data-confirm="${esc(b.code)}">Confirmar</button>
+          <button class="btn ghost small" data-cancel="${esc(b.code)}">Rechazar</button></td></tr>`).join('')}
+      </tbody></table>`;
+  }
+
+  list.addEventListener('click', async (e) => {
+    const el = e.target as HTMLElement;
+    if (el.dataset.confirm) {
+      const note = prompt(`Confirmar ${el.dataset.confirm}: pago recibido.\nNota (método, referencia, monto) – opcional:`, '');
+      if (note === null) return;
+      const res = await api('POST', `/bookings/${el.dataset.confirm}/confirm`, { note });
+      if (res) { load(); showMails(res.mails); }
+    } else if (el.dataset.cancel) {
+      if (confirm(`¿Rechazar la solicitud ${el.dataset.cancel}? (sin correo al huésped)`) && (await api('POST', `/bookings/${el.dataset.cancel}/cancel`, {}))) load();
+    }
+  });
+  let timer: number;
+  q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(load, 300); });
+  showWho(); load();
+</script>

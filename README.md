@@ -32,3 +32,37 @@ npm install
 npm run dev      # http://localhost:4321
 npm run build    # output in dist/
 ```
+
+## Online booking
+
+Guests pick dates on `/book` and request a room; the Worker (`src/worker/`) stores the request in D1 and emails a booking code plus payment instructions (25 % deposit, rest in cash on arrival). Receptionists log in with Google (Cloudflare Access) at `/admin`, match incoming payments by code and confirm; only confirmed bookings block rooms. Unpaid requests expire after 48 h (hourly cron).
+
+| file | what |
+|---|---|
+| `src/data/booking.ts` | deposit %, hold time, Turnstile site key, **payment details** |
+| `src/data/seasons.csv` | date ranges: `high` = high-season price, `closed` = no online booking (WhatsApp only) |
+| `src/pages/[...lang]/book.astro` | guest booking page |
+| `src/pages/admin/` | `/admin` pending payments, `/admin/bookings` confirmed bookings (create / edit / cancel) |
+| `src/worker/` | API (`/api/availability`, `/api/bookings`, `/api/admin/*`), emails, cron |
+| `migrations/` | D1 schema |
+
+Room types and capacities come from `prices.csv` (`qty`); availability is per room type.
+
+**Prototype mode:** `MAIL_MODE=stub` in `wrangler.jsonc` – no emails are sent; the API returns them and the pages show them as a popup. Payment details in `src/data/booking.ts` are fixtures. `DEV_ADMIN_EMAIL` is set, so `/admin` is open without login. To go live: remove `MAIL_MODE` and `DEV_ADMIN_EMAIL`, set up Access, enable the `send_email` binding, replace the fixtures.
+
+### One-time setup
+
+1. `npx wrangler d1 create choroni-bookings` → put the `database_id` into `wrangler.jsonc`.
+2. Email: `npx wrangler email sending enable aufb.de`, set `MAIL_FROM` (and optionally `MAIL_REPLY_TO`, `RECEPTION_EMAIL`) in `wrangler.jsonc`.
+3. Zero Trust → Settings → Authentication: add Google as login method. Access → Applications → Self-hosted: domain `choroni.aufb.de`, paths `admin` and `api/admin`, policy *Allow* with the receptionists' emails. Put the team domain and the app's *AUD tag* into `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`.
+4. Optional Turnstile: create a widget, put the site key in `src/data/booking.ts`, `npx wrangler secret put TURNSTILE_SECRET`.
+5. The GitHub `CLOUDFLARE_API_TOKEN` needs *D1 Edit* in addition to Workers permissions (CI applies migrations).
+
+### Local development
+
+```sh
+npx wrangler d1 migrations apply choroni-bookings --local
+npm run build && npx wrangler dev   # http://localhost:8787, /admin works without login via .dev.vars
+```
+
+`.dev.vars` (not committed): `DEV_ADMIN_EMAIL=dev@localhost` bypasses Access; with `MAIL_FROM=` empty, emails are printed to the console.

@@ -1,0 +1,105 @@
+---
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Reservas" page="bookings">
+  <h1>Reservas confirmadas</h1>
+  <p class="admin-toolbar">
+    <label>Desde <input id="from" type="date" /></label>
+    <input id="q" type="search" placeholder="Buscar código, nombre, correo…" size="30" />
+    <button id="new" class="btn small">+ Nueva reserva</button>
+  </p>
+  <div id="list" class="table-wrap"></div>
+
+  <dialog id="dlg" class="admin-dlg">
+    <form id="form" method="dialog">
+      <h2 id="dlg-title"></h2>
+      <div class="admin-grid">
+        <label class="wide">Habitación<select name="room" required></select></label>
+        <label>Cantidad<input name="rooms" type="number" min="1" value="1" required /></label>
+        <label>Llegada<input name="check_in" type="date" required /></label>
+        <label>Salida<input name="check_out" type="date" required /></label>
+        <label class="wide">Nombre<input name="name" required /></label>
+        <label>Correo<input name="email" type="email" /></label>
+        <label>Teléfono<input name="phone" /></label>
+        <label>Idioma<select name="lang"><option value="es">Español</option><option value="en">English</option><option value="de">Deutsch</option></select></label>
+        <label>Total US$<input name="total" type="number" min="0" placeholder="auto" /></label>
+        <label>Abono US$<input name="deposit" type="number" min="0" placeholder="auto" /></label>
+        <label class="wide">Nota<textarea name="note" rows="2"></textarea></label>
+        <label class="wide check" id="notify-row"><input name="notify" type="checkbox" /> Enviar correo de confirmación al huésped</label>
+      </div>
+      <p class="small muted">Total vacío = calcular según precios (al crear o al cambiar fechas/habitación).</p>
+      <p class="actions"><button class="btn" value="save">Guardar</button> <button class="btn ghost" value="cancel" formnovalidate>Cancelar</button></p>
+    </form>
+  </dialog>
+</Admin>
+
+<script>
+  import { showMails } from '../../scripts/mail-popup';
+  import { api, esc, fmtDate, house, nights, roomLabel, rooms, showWho, today, type Booking } from '../../scripts/admin';
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const list = $('list'), q = $<HTMLInputElement>('q'), from = $<HTMLInputElement>('from');
+  const dlg = $<HTMLDialogElement>('dlg'), form = $<HTMLFormElement>('form');
+  const field = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+  from.value = today();
+  let data: Booking[] = [];
+  let editing: Booking | null = null;
+
+  async function load() {
+    const all = await rooms();
+    const res = await api<Booking[]>('GET', `/bookings?status=confirmed&from=${from.value}&q=${encodeURIComponent(q.value)}`);
+    if (!res) return;
+    data = res;
+    if (!data.length) { list.innerHTML = '<p class="notice soft">No hay reservas.</p>'; return; }
+    list.innerHTML = `<table class="prices admin-table"><thead><tr>
+      <th>Llegada</th><th>Salida</th><th>Habitación</th><th>Huésped</th><th>Código</th><th>Total / abono</th><th>Nota</th><th></th></tr></thead><tbody>
+      ${data.map((b) => `<tr>
+        <td>${fmtDate(b.check_in)}</td><td>${fmtDate(b.check_out)}<br><span class="small muted">${nights(b)} noches</span></td>
+        <td>${esc(house(all, b.room))}<br>${esc(roomLabel(all, b))}</td>
+        <td>${esc(b.name)}<br><span class="small muted">${esc(b.email)} ${esc(b.phone)}</span></td>
+        <td class="code">${esc(b.code)}</td>
+        <td>US$ ${b.total}<br><span class="small muted">abono ${b.deposit} · resto ${b.total - b.deposit}</span></td>
+        <td class="small">${esc(b.note)}<br><span class="muted">${esc(b.updated_by)}</span></td>
+        <td class="actions"><button class="btn ghost small" data-edit="${esc(b.code)}">Editar</button>
+          <button class="btn ghost small" data-del="${esc(b.code)}">Eliminar</button></td></tr>`).join('')}
+      </tbody></table>`;
+  }
+
+  async function open(b: Booking | null) {
+    editing = b;
+    const all = await rooms();
+    field('room').innerHTML = all.map((r) => `<option value="${esc(r.id)}">${r.house === 'hostal' ? 'Hostal' : 'Casa Nova'} – ${esc(r.label.es)} (${r.qty})</option>`).join('');
+    form.reset();
+    $('dlg-title').textContent = b ? `Editar ${b.code}` : 'Nueva reserva (confirmada)';
+    $('notify-row').hidden = !!b;
+    if (b) for (const k of ['room', 'rooms', 'check_in', 'check_out', 'name', 'email', 'phone', 'lang', 'total', 'deposit', 'note'] as const)
+      field(k).value = String(b[k] ?? '');
+    else { field('check_in').value = today(); field('lang').value = 'es'; }
+    dlg.showModal();
+  }
+
+  form.addEventListener('submit', async (e) => {
+    if ((e.submitter as HTMLButtonElement)?.value !== 'save') return;
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form)) as Record<string, unknown>;
+    f.notify = field('notify').checked;
+    if (editing) {
+      // Leave price fields untouched unless the receptionist changed them, so the server can recalculate on reschedule.
+      if (String(editing.total) === f.total) delete f.total;
+      if (String(editing.deposit) === f.deposit) delete f.deposit;
+    }
+    const ok: any = editing ? await api('PATCH', `/bookings/${editing.code}`, f) : await api('POST', '/bookings', f);
+    if (ok) { dlg.close(); load(); showMails(ok.mails); }
+  });
+
+  list.addEventListener('click', async (e) => {
+    const el = e.target as HTMLElement;
+    if (el.dataset.edit) open(data.find((b) => b.code === el.dataset.edit)!);
+    if (el.dataset.del && confirm(`¿Eliminar (cancelar) la reserva ${el.dataset.del}? La habitación queda libre.`)
+      && (await api('POST', `/bookings/${el.dataset.del}/cancel`, {}))) load();
+  });
+  $('new').addEventListener('click', () => open(null));
+  let timer: number;
+  q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(load, 300); });
+  from.addEventListener('change', load);
+  showWho(); load();
+</script>

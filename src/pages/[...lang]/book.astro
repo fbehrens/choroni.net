@@ -1,0 +1,156 @@
+---
+import Base from '../../layouts/Base.astro';
+import { ui, langPaths, type Lang } from '../../i18n/ui';
+import { depositPercent, turnstileSiteKey } from '../../data/booking';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = ui[lang].booking;
+const i18n = { lang, t, houses: { hostal: ui[lang].prices.hostal, casanova: ui[lang].prices.casanova } };
+---
+<Base lang={lang} page="book" title={t.title}>
+  <section class="page-head wrap narrow">
+    <h1>{t.title}</h1>
+    <p class="lead">{t.lead.replace('{pct}', String(depositPercent))}</p>
+  </section>
+
+  <section class="wrap narrow booking">
+    <form id="search" class="book-search">
+      <label>{t.checkIn}<input type="date" name="from" required /></label>
+      <label>{t.checkOut}<input type="date" name="to" required /></label>
+      <button class="btn" type="submit">{t.search}</button>
+    </form>
+
+    <p id="msg" class="notice" hidden></p>
+    <div id="results"></div>
+
+    <form id="request" class="book-request" hidden>
+      <h2 id="req-title"></h2>
+      <p id="req-summary" class="muted"></p>
+      <label>{t.rooms}<select name="rooms"></select></label>
+      <label>{t.name}<input name="name" required maxlength="100" autocomplete="name" /></label>
+      <label>{t.email}<input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
+      <label>{t.phone} <span class="muted small">({t.optional})</span><input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
+      {turnstileSiteKey && <div class="cf-turnstile" data-sitekey={turnstileSiteKey}></div>}
+      <button class="btn" type="submit">{t.request}</button>
+    </form>
+
+    <div id="done" hidden></div>
+  </section>
+
+  {turnstileSiteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+  <script type="application/json" id="book-i18n" set:html={JSON.stringify(i18n)} />
+</Base>
+
+<script>
+  import { showMails } from '../../scripts/mail-popup';
+  type Room = { id: string; house: string; guests: number | null; label: string; qty: number; free: number; total: number | null; deposit: number | null };
+  type Method = { name: string; details: string; note: Record<string, string> };
+  const { lang, t, houses } = JSON.parse(document.getElementById('book-i18n')!.textContent!);
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const search = $<HTMLFormElement>('search'), request = $<HTMLFormElement>('request');
+  const msg = $('msg'), results = $('results'), done = $('done');
+  const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const fill = (s: string, v: Record<string, unknown>) => s.replace(/\{(\w+)\}/g, (_, k) => esc(v[k]));
+  const show = (text: string | null) => { msg.hidden = !text; msg.textContent = text ?? ''; };
+
+  // Dates: default tomorrow + 2 nights, Venezuela time
+  const day = (offset: number, base = new Date(Date.now() - 4 * 3600e3)) => new Date(base.getTime() + offset * 864e5).toISOString().slice(0, 10);
+  const fromIn = search.elements.namedItem('from') as HTMLInputElement, toIn = search.elements.namedItem('to') as HTMLInputElement;
+  const params = new URLSearchParams(location.search);
+  fromIn.min = day(0); fromIn.value = params.get('from') || day(1);
+  toIn.value = params.get('to') || day(3);
+  const syncMin = () => {
+    toIn.min = day(1, new Date(fromIn.value + 'T00:00:00Z'));
+    if (toIn.value < toIn.min) toIn.value = toIn.min;
+  };
+  fromIn.addEventListener('change', syncMin); syncMin();
+
+  let current: { from: string; to: string; nights: number } | null = null;
+  let chosen: Room | null = null;
+  let pct = 25;
+
+  search.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    request.hidden = true; done.hidden = true; results.innerHTML = ''; show(null);
+    const from = fromIn.value, to = toIn.value;
+    history.replaceState(null, '', `?from=${from}&to=${to}`);
+    const res = await fetch(`/api/availability?from=${from}&to=${to}&lang=${lang}`);
+    const data = await res.json();
+    if (!res.ok) return show(data.error || t.error);
+    if (data.closed.length) return show(t.closed);
+    pct = data.depositPercent;
+    current = { from, to, nights: Math.round((Date.parse(to) - Date.parse(from)) / 864e5) };
+    const rooms: Room[] = data.rooms;
+    if (!rooms.some((r) => r.free > 0)) return show(t.none);
+    results.innerHTML = Object.entries(houses).map(([key, name]) => {
+      const rows = rooms.filter((r) => r.house === key && r.free > 0 && r.total != null);
+      if (!rows.length) return '';
+      return `<h3>${esc(name)}</h3><div class="table-wrap"><table class="prices book-table">
+        <thead><tr><th>${t.room}</th><th>${t.guests}</th><th>${t.free}</th><th>${t.total}<br><span class="small">${current!.nights} ${t.nights}</span></th><th></th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.guests ?? ''}</td><td>${r.free}</td>
+          <td>US$ ${r.total}<br><span class="muted small">${t.deposit} ${r.deposit}</span></td>
+          <td><button class="btn ghost small" type="button" data-room="${esc(r.id)}">${t.select}</button></td></tr>`).join('')}
+        </tbody></table></div>`;
+    }).join('') + `<p class="muted small">${t.terms}</p>`;
+    results.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((b) =>
+      b.addEventListener('click', () => choose(rooms.find((r) => r.id === b.dataset.room)!)));
+  });
+
+  const rooms = request.elements.namedItem('rooms') as HTMLSelectElement;
+  function updateSummary() {
+    const n = Number(rooms.value);
+    $('req-summary').textContent = `${current!.from} → ${current!.to} · ${current!.nights} ${t.nights} · ${t.total} US$ ${chosen!.total! * n} · ${t.deposit} US$ ${Math.ceil((chosen!.total! * n * pct) / 100)}`;
+  }
+  function choose(r: Room) {
+    chosen = r;
+    $('req-title').textContent = r.label;
+    rooms.innerHTML = Array.from({ length: r.free }, (_, i) => `<option>${i + 1}</option>`).join('');
+    rooms.closest('label')!.hidden = r.free < 2;
+    updateSummary();
+    request.hidden = false;
+    request.scrollIntoView({ behavior: 'smooth' });
+  }
+  rooms.addEventListener('change', updateSummary);
+
+  request.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = request.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const f = new FormData(request);
+    btn.disabled = true; btn.textContent = t.sending; show(null);
+    try {
+      const res = await fetch('/api/bookings', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          lang, from: current!.from, to: current!.to, room: chosen!.id, rooms: Number(f.get('rooms') || 1),
+          name: f.get('name'), email: f.get('email'), phone: f.get('phone'), turnstile: f.get('cf-turnstile-response') || '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { show(res.status === 409 ? t.notAvailable : data.error || t.error); return; }
+      const v = { ...data, hours: data.holdHours, email: f.get('email') };
+      done.innerHTML = `<div class="book-done">
+        <h2>${t.done}</h2>
+        <p>${t.code}:</p><p class="book-code">${esc(data.code)}</p>
+        <p>${fill(t.payWithin, v)}</p>
+        <table class="prices"><tbody>
+          <tr><td>${t.total}</td><td>US$ ${data.total}</td></tr>
+          <tr><td>${t.deposit} (${data.depositPercent}%)</td><td><strong>US$ ${data.deposit}</strong></td></tr>
+          <tr><td>${t.rest}</td><td>US$ ${data.total - data.deposit}</td></tr>
+        </tbody></table>
+        <h3>${t.methods}</h3>
+        <ul class="book-methods">${data.paymentMethods.map((m: Method) =>
+          `<li><strong>${esc(m.name)}</strong><br>${esc(m.details)}<br><span class="muted small">${esc(m.note[lang] ?? m.note.en)}</span></li>`).join('')}</ul>
+        <p class="muted">${fill(t.emailSent, v)}</p></div>`;
+      request.hidden = true; results.innerHTML = ''; search.hidden = true; done.hidden = false;
+      done.scrollIntoView({ behavior: 'smooth' });
+      showMails(data.mails);
+    } catch {
+      show(t.error);
+    } finally {
+      btn.disabled = false; btn.textContent = t.request;
+      (window as any).turnstile?.reset();
+    }
+  });
+
+  if (params.get('from')) search.requestSubmit();
+</script>

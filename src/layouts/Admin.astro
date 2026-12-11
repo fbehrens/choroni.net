@@ -1,0 +1,31 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/cormorant-garamond';
+import '../styles/global.css';
+interface Props { title: string; page: 'payments' | 'bookings' }
+const { title, page } = Astro.props;
+---
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>{title} · Admin Nova Choroní</title>
+  <link rel="icon" href="/images/logo.jpg" />
+</head>
+<body class="admin">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/admin"><img src="/images/logo.jpg" alt="" width="36" height="36" /><span>Admin</span></a>
+      <nav class="nav admin-nav">
+        <a href="/admin" aria-current={page === 'payments' ? 'page' : undefined}>Pagos pendientes</a>
+        <a href="/admin/bookings" aria-current={page === 'bookings' ? 'page' : undefined}>Reservas</a>
+        <span id="who" class="muted small"></span>
+        <a href="/cdn-cgi/access/logout" class="small">Salir</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap admin-main"><slot /></main>
+</body>
+</html>

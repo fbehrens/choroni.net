@@ -1,0 +1,29 @@
+---
+import Base from '../../layouts/Base.astro';
+import { ui, langPaths, type Lang } from '../../i18n/ui';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = ui[lang].location;
+---
+<Base lang={lang} page="location" title={t.title} description={t.lead}>
+  <section class="page-head wrap narrow">
+    <h1>{t.title}</h1>
+    <p class="lead">{t.lead}</p>
+  </section>
+  <section class="wrap two-col align-start">
+    <div class="prose">
+      <h2>{t.directionsTitle}</h2>
+      {t.directions.map((d) => <p>{d}</p>)}
+      <p class="notice soft">{t.casaNovaNote}</p>
+      <h2>{t.surroundingsTitle}</h2>
+      <p>{t.surroundings}</p>
+    </div>
+    <div class="stack">
+      <img src="/images/map.jpg" alt="Map" loading="lazy" />
+      <img src="/images/hnc-entrance2.jpg" alt="Entrance Hostal Nova Colonial" loading="lazy" />
+    </div>
+  </section>
+  <section class="wrap">
+    <iframe class="map" title="Map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=-67.6170%2C10.4880%2C-67.6020%2C10.5000&amp;layer=mapnik"></iframe>
+  </section>
+</Base>

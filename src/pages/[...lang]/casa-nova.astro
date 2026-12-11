@@ -1,0 +1,33 @@
+---
+import Base from '../../layouts/Base.astro';
+import Gallery from '../../components/Gallery.astro';
+import RoomCard from '../../components/RoomCard.astro';
+import { ui, href, contact, langPaths, type Lang } from '../../i18n/ui';
+import { galleries } from '../../data/galleries';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = ui[lang];
+const h = t.cn;
+---
+<Base lang={lang} page="casa-nova" title={h.title} description={h.lead}>
+  <section class="page-head wrap narrow">
+    <p class="kicker">Puerto Colombia · Choroní</p>
+    <h1>{h.title}</h1>
+    <p class="lead">{h.lead}</p>
+  </section>
+  <section class="wrap">
+    <Gallery images={galleries.cn} />
+  </section>
+  <section class="wrap narrow prose">
+    {h.sections.map((s) => (<><h2>{s.h}</h2><p>{s.p}</p></>))}
+  </section>
+  <section class="wrap">
+    <h2 class="center">{h.roomsTitle}</h2>
+    <p class="center muted">{t.common.pricesNote}</p>
+    <div class="rooms">{h.rooms.map((room) => <RoomCard lang={lang} room={room} />)}</div>
+    <p class="center cta-row">
+      <a class="btn" href={`https://wa.me/${contact.whatsapp}`}>{t.common.bookWhatsApp}</a>
+      <a class="btn ghost" href={href(lang, 'prices')}>{t.common.viewPrices}</a>
+    </p>
+  </section>
+</Base>

@@ -1,0 +1,21 @@
+---
+import Base from '../../layouts/Base.astro';
+import { ui, contact, langPaths, type Lang } from '../../i18n/ui';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = ui[lang].contactPage;
+---
+<Base lang={lang} page="contact" title={t.title}>
+  <section class="page-head wrap narrow">
+    <h1>{t.title}</h1>
+    <p class="lead">{t.lead}</p>
+  </section>
+  <section class="wrap narrow contact-grid">
+    <a class="contact-card primary" href={`https://wa.me/${contact.whatsapp}`}><span>{t.whatsapp}</span><strong>{contact.whatsappDisplay}</strong></a>
+    <a class="contact-card" href={`tel:${contact.manager}`}><span>{t.manager}</span><strong>{contact.managerDisplay}</strong></a>
+    <a class="contact-card" href={`tel:${contact.reception}`}><span>{t.reception}</span><strong>{contact.receptionDisplay}</strong></a>
+    {contact.instagram.map((h) => (
+      <a class="contact-card" href={`https://instagram.com/${h}`}><span>{t.instagram}</span><strong>@{h}</strong></a>
+    ))}
+  </section>
+</Base>

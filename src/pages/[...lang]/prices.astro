@@ -1,0 +1,58 @@
+---
+import Base from '../../layouts/Base.astro';
+import PriceTable from '../../components/PriceTable.astro';
+import { ui, contact, langPaths, type Lang } from '../../i18n/ui';
+import { priceLabel } from '../../data/prices';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = ui[lang];
+const L = (k: string) => priceLabel(k, lang);
+const houses = [
+  { key: 'hostal', name: t.prices.hostal, amen: t.prices.amenitiesHostal },
+  { key: 'casanova', name: t.prices.casanova, amen: t.prices.amenitiesCn },
+] as const;
+---
+<Base lang={lang} page="prices" title={t.prices.title}>
+  <section class="page-head wrap narrow">
+    <h1>{t.prices.title}</h1>
+    <p class="lead">{t.prices.lead}</p>
+    {L('notice') && <p class="notice">{L('notice')}</p>}
+  </section>
+
+  <section class="wrap price-section">
+    <h2>{L('regular')}</h2>
+    <div class="two-col">
+      {houses.map((h) => (
+        <div><h3>{h.name}</h3><p class="muted small">{h.amen}</p><PriceTable lang={lang} house={h.key} columns={['regular']} /></div>
+      ))}
+    </div>
+  </section>
+
+  {L('high') && (
+    <section class="wrap price-section">
+      <h2>{L('high')}</h2>
+      {L('high_note') && <p class="muted">{L('high_note')}</p>}
+      <div class="two-col">
+        {houses.map((h) => (
+          <div><h3>{h.name}</h3><PriceTable lang={lang} house={h.key} columns={['high']} /></div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {L('packages') && (
+    <section class="wrap price-section">
+      <h2>{L('packages')}</h2>
+      {houses.map((h) => (
+        <div><h3>{h.name}</h3><PriceTable lang={lang} house={h.key} columns={['pkg3', 'pkg4', 'pkg5']} showGuests={false} /></div>
+      ))}
+    </section>
+  )}
+
+  <section class="wrap price-section">
+    <h2>{t.prices.extras} – {t.prices.all}</h2>
+    <PriceTable lang={lang} house="all" columns={['regular', 'high', 'pkg3']} showGuests={false} />
+    {L('restaurant') && <p class="notice soft">{L('restaurant')}</p>}
+    <p class="center cta-row"><a class="btn" href={`https://wa.me/${contact.whatsapp}`}>{t.common.bookWhatsApp}</a></p>
+  </section>
+</Base>

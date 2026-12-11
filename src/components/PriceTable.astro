@@ -1,0 +1,42 @@
+---
+import { prices, priceLabel, type Season } from '../data/prices';
+import { ui, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; house: 'hostal' | 'casanova' | 'all'; columns: Season[]; showGuests?: boolean }
+const { lang, house, columns, showGuests = true } = Astro.props;
+const t = ui[lang].prices;
+const rows = prices.filter((p) => p.house === house && columns.some((c) => p.price[c] != null));
+const rooms = rows.filter((r) => r.type === 'room');
+const extras = rows.filter((r) => r.type === 'extra');
+const colLabel = (c: Season) => (c === 'regular' || c === 'high' ? '' : priceLabel(c, lang));
+const multi = columns.length > 1;
+const fmt = (v: number | null) => (v == null ? '–' : `$${v}`);
+---
+<div class="table-wrap">
+  <table class="prices">
+    {multi && (
+      <thead>
+        <tr>
+          <th>{rooms.length ? t.room : t.extras}</th>
+          {showGuests && rooms.length > 0 && <th class="num">{t.guests}</th>}
+          {columns.map((c) => <th class="num">{colLabel(c)}</th>)}
+        </tr>
+      </thead>
+    )}
+    <tbody>
+      {rooms.map((r) => (
+        <tr>
+          <td>{r.label[lang]}{r.qty && r.qty > 1 && <span class="qty"> ×{r.qty}</span>}</td>
+          {showGuests && <td class="num">{r.guests ?? ''}</td>}
+          {columns.map((c) => <td class="num price">{fmt(r.price[c])}</td>)}
+        </tr>
+      ))}
+      {extras.map((r) => (
+        <tr class="extra">
+          <td>{r.label[lang]}</td>
+          {showGuests && rooms.length > 0 && <td></td>}
+          {columns.map((c) => <td class="num price">{fmt(r.price[c])}</td>)}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

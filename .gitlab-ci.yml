@@ -1,0 +1,15 @@
+# Every push to main builds the site and deploys it to Cloudflare (choroni.aufb.de).
+# Required CI/CD variables (Settings → CI/CD → Variables, masked):
+#   CLOUDFLARE_API_TOKEN   – token with "Workers Scripts: Edit" + "Workers Routes: Edit" + "Zone: Read" / "DNS: Edit" for aufb.de
+#   CLOUDFLARE_ACCOUNT_ID
+deploy:
+  image: node:24
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  cache:
+    key: { files: [package-lock.json] }
+    paths: [.npm/]
+  script:
+    - npm ci --cache .npm --prefer-offline
+    - npm run build
+    - npx wrangler deploy

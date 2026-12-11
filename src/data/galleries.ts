@@ -1,0 +1,33 @@
+// Image files live in public/images/<src>.jpg
+export const galleries = {
+  hnc: [
+    { src: 'hnc-pool', alt: 'Pool of Hostal Nova Colonial' },
+    { src: 'hnc-facade', alt: 'Hostal Nova Colonial' },
+    { src: 'hnc-entrance', alt: 'Restaurant and entrance' },
+    { src: 'hnc-reception', alt: 'Reception' },
+    { src: 'hnc-waterfall', alt: 'Pool waterfall' },
+    { src: 'hnc-pool2', alt: 'Pool' },
+    { src: 'hnc-patio', alt: 'Courtyard' },
+    { src: 'hnc-fountain', alt: 'Fountain' },
+    { src: 'hnc-hut', alt: 'Garden hut' },
+    { src: 'hnc-sofas', alt: 'Lounge with sofas' },
+    { src: 'hnc-lounge', alt: 'Lounge' },
+    { src: 'hnc-meditation', alt: 'Meditation area' },
+    { src: 'hnc-grill', alt: 'Grill area' },
+    { src: 'hnc-window', alt: 'Colonial window' },
+    { src: 'hnc-pool3', alt: 'Pool' },
+    { src: 'hnc-pool4', alt: 'Pool in Choroní' },
+  ],
+  cn: [
+    { src: 'cn-house', alt: 'Casa Nova' },
+    { src: 'cn-pool', alt: 'Pool at Casa Nova' },
+    { src: 'cn-pool-people', alt: 'Guests at the pool' },
+    { src: 'cn-overview', alt: 'Overview' },
+    { src: 'cn-terrace-low', alt: 'Lower terrace' },
+    { src: 'cn-terrace-up', alt: 'Upper terrace' },
+    { src: 'cn-kitchen', alt: 'Shared kitchen' },
+    { src: 'cn-kitchen2', alt: 'Shared kitchen' },
+    { src: 'cn-living', alt: 'Living room' },
+    { src: 'cn-tortoise', alt: 'Tortoise in the garden' },
+  ],
+};

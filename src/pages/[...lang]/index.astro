@@ -1,0 +1,44 @@
+---
+import Base from '../../layouts/Base.astro';
+import { ui, href, contact, langPaths, type Lang } from '../../i18n/ui';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props as { lang: Lang };
+const t = ui[lang];
+---
+<Base lang={lang} page="">
+  <section class="hero">
+    <img src="/images/home.jpg" alt="" class="hero-img" />
+    <div class="hero-text wrap">
+      <p class="kicker">{t.home.kicker}</p>
+      <h1>{t.home.title}</h1>
+      <ul class="facts">{t.home.facts.map((f) => <li>{f}</li>)}</ul>
+    </div>
+  </section>
+
+  <section class="wrap narrow intro">
+    <p class="lead">{t.home.lead}</p>
+    <a class="btn" href={`https://wa.me/${contact.whatsapp}`}>{t.common.bookWhatsApp}</a>
+  </section>
+
+  <section class="wrap">
+    <h2 class="center">{t.home.diffTitle}</h2>
+    <div class="two-col">
+      <a class="house-card" href={href(lang, 'hostal-nova-colonial')}>
+        <img src="/images/hnc-pool.jpg" alt="Hostal Nova Colonial" loading="lazy" />
+        <div><h3>Hostal Nova Colonial</h3><p>{t.home.hnc}</p><span class="more">{t.common.viewRooms} →</span></div>
+      </a>
+      <a class="house-card" href={href(lang, 'casa-nova')}>
+        <img src="/images/cn-pool.jpg" alt="Casa Nova" loading="lazy" />
+        <div><h3>Casa Nova</h3><p>{t.home.cn}</p><span class="more">{t.common.viewRooms} →</span></div>
+      </a>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap narrow">
+      <h2 class="center">{t.home.bothTitle}</h2>
+      <ul class="checks">{t.home.both.map((b) => <li>{b}</li>)}</ul>
+      <p class="center"><a class="btn ghost" href={href(lang, 'prices')}>{t.common.viewPrices}</a></p>
+    </div>
+  </section>
+</Base>

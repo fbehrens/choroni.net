@@ -1,0 +1,18 @@
+---
+import { priceFor } from '../data/prices';
+import { ui, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; room: { id: string; title: string; text: string; img: string } }
+const { lang, room } = Astro.props;
+const t = ui[lang].common;
+const p = room.id ? priceFor(room.id) : undefined;
+---
+<article class="room">
+  <img src={`/images/${room.img}.jpg`} alt={room.title} loading="lazy" />
+  <div class="room-body">
+    <h3>{room.title}</h3>
+    <p>{room.text}</p>
+    {p?.price.regular != null && (
+      <p class="room-price"><span>{t.from}</span> <strong>${p.price.regular}</strong> <span>{t.perNight}</span></p>
+    )}
+  </div>
+</article>

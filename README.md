@@ -1,10 +1,10 @@
 # choroni.aufb.de
 
-Website for Hostal Nova Colonial & Casa Nova (Puerto Colombia, Choroní). Built with [Astro](https://astro.build), deployed to Cloudflare Workers via GitLab CI on every push to `main`.
+Website for Hostal Nova Colonial & Casa Nova (Puerto Colombia, Choroní). Built with [Astro](https://astro.build), deployed to Cloudflare Workers via GitHub Actions on every push to `main`.
 
 ## Editing prices
 
-Edit **`src/data/prices.csv`** (in the GitLab web editor is fine) and commit to `main` – the site is rebuilt and live within ~1 minute.
+Edit **`src/data/prices.csv`** (the GitHub web editor is fine) and commit to `main` – the site is rebuilt and live within ~1 minute.
 
 | column | meaning |
 |---|---|

@@ -65,4 +65,6 @@ npx wrangler d1 migrations apply choroni-bookings --local
 npm run build && npx wrangler dev   # http://localhost:8787, /admin works without login via .dev.vars
 ```
 
+**Fixtures:** `npm run fixtures` regenerates `fixtures/bookings.sql` (fake bookings, ~60 % occupancy from today to year end). Load it into production with the *Load fixtures* GitHub Action (manual run), or locally with `npx wrangler d1 execute choroni-bookings --local --file fixtures/bookings.sql`. It only replaces earlier fixture rows.
+
 `.dev.vars` (not committed): `DEV_ADMIN_EMAIL=dev@localhost` bypasses Access; with `MAIL_FROM=` empty, emails are printed to the console.

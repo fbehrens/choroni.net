@@ -5,7 +5,13 @@ import { depositPercent, turnstileSiteKey } from '../../data/booking';
 export const getStaticPaths = langPaths;
 const { lang } = Astro.props as { lang: Lang };
 const t = ui[lang].booking;
-const i18n = { lang, t, houses: { hostal: ui[lang].prices.hostal, casanova: ui[lang].prices.casanova } };
+// Room id -> photo. Fan variants without their own photo share the A/C room's photo.
+const images: Record<string, string> = Object.fromEntries(
+  [...ui[lang].hnc.rooms, ...ui[lang].cn.rooms].filter((r) => r.id).map((r) => [r.id, r.img]),
+);
+images['cn-double-fan'] ??= images['cn-double-ac'];
+images['cn-triple-fan'] ??= images['cn-triple-ac'];
+const i18n = { lang, t, images, houses: { hostal: ui[lang].prices.hostal, casanova: ui[lang].prices.casanova } };
 ---
 <Base lang={lang} page="book" title={t.title}>
   <section class="page-head wrap narrow">
@@ -24,6 +30,7 @@ const i18n = { lang, t, houses: { hostal: ui[lang].prices.hostal, casanova: ui[l
     <div id="results"></div>
 
     <form id="request" class="book-request" hidden>
+      <img id="req-img" class="book-photo" alt="" hidden />
       <h2 id="req-title"></h2>
       <p id="req-summary" class="muted"></p>
       <label>{t.rooms}<select name="rooms"></select></label>
@@ -45,12 +52,13 @@ const i18n = { lang, t, houses: { hostal: ui[lang].prices.hostal, casanova: ui[l
   import { showMails } from '../../scripts/mail-popup';
   type Room = { id: string; house: string; guests: number | null; label: string; qty: number; free: number; total: number | null; deposit: number | null };
   type Method = { name: string; details: string; note: Record<string, string> };
-  const { lang, t, houses } = JSON.parse(document.getElementById('book-i18n')!.textContent!);
+  const { lang, t, images, houses } = JSON.parse(document.getElementById('book-i18n')!.textContent!);
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const search = $<HTMLFormElement>('search'), request = $<HTMLFormElement>('request');
   const msg = $('msg'), results = $('results'), done = $('done');
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const fill = (s: string, v: Record<string, unknown>) => s.replace(/\{(\w+)\}/g, (_, k) => esc(v[k]));
+  const img = (r: Room, cls: string) => images[r.id] ? `<img class="${cls}" src="/images/${images[r.id]}.jpg" alt="${esc(r.label)}" loading="lazy" />` : '';
   const show = (text: string | null) => { msg.hidden = !text; msg.textContent = text ?? ''; };
 
   // Dates: default tomorrow + 2 nights, Venezuela time
@@ -87,7 +95,7 @@ const i18n = { lang, t, houses: { hostal: ui[lang].prices.hostal, casanova: ui[l
       if (!rows.length) return '';
       return `<h3>${esc(name)}</h3><div class="table-wrap"><table class="prices book-table">
         <thead><tr><th>${t.room}</th><th>${t.guests}</th><th>${t.free}</th><th>${t.total}<br><span class="small">${current!.nights} ${t.nights}</span></th><th></th></tr></thead>
-        <tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${r.guests ?? ''}</td><td>${r.free}</td>
+        <tbody>${rows.map((r) => `<tr><td><div class="book-room">${img(r, 'book-thumb')}<span>${esc(r.label)}</span></div></td><td>${r.guests ?? ''}</td><td>${r.free}</td>
           <td>US$ ${r.total}<br><span class="muted small">${t.deposit} ${r.deposit}</span></td>
           <td><button class="btn ghost small" type="button" data-room="${esc(r.id)}">${t.select}</button></td></tr>`).join('')}
         </tbody></table></div>`;
@@ -104,6 +112,9 @@ const i18n = { lang, t, houses: { hostal: ui[lang].prices.hostal, casanova: ui[l
   function choose(r: Room) {
     chosen = r;
     $('req-title').textContent = r.label;
+    const photo = $<HTMLImageElement>('req-img');
+    photo.hidden = !images[r.id];
+    if (images[r.id]) { photo.src = `/images/${images[r.id]}.jpg`; photo.alt = r.label; }
     rooms.innerHTML = Array.from({ length: r.free }, (_, i) => `<option>${i + 1}</option>`).join('');
     rooms.closest('label')!.hidden = r.free < 2;
     updateSummary();

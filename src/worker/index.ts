@@ -1,6 +1,6 @@
 // Worker entry: booking API + static site (Astro build in ./dist via the ASSETS binding).
 import { adminEmail, type AuthEnv } from './auth';
-import { guestMail, send, type Mail } from './email';
+import { groupCode, guestMail, send, type Mail } from './email';
 import {
   closedNights, deposit, freeRooms, langs, newCode, price, rangeError,
   type Booking, type BookingData, type Lang, type Room,
@@ -112,33 +112,65 @@ async function insert(env: Env, b: Omit<Booking, 'code' | 'created_at' | 'update
   throw new Error('could not generate a unique code');
 }
 
+/** Inserts several bookings atomically; with more than one they share a base code (ABC123-1, ABC123-2, …). */
+async function insertGroup(env: Env, items: Omit<Booking, 'code' | 'created_at' | 'updated_at'>[]): Promise<Booking[]> {
+  if (items.length === 1) return [await insert(env, items[0])];
+  for (let i = 0; i < 5; i++) {
+    const base = newCode();
+    const codes = items.map((_, n) => `${base}-${n + 1}`);
+    try {
+      await env.DB.batch(items.map((b, n) => env.DB.prepare(
+        `INSERT INTO bookings (code, room, rooms, check_in, check_out, name, email, phone, lang, total, deposit, status, note, updated_by)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ).bind(codes[n], b.room, b.rooms, b.check_in, b.check_out, b.name, b.email, b.phone, b.lang, b.total, b.deposit, b.status, b.note, b.updated_by)));
+      return Promise.all(codes.map((c) => getBooking(env, c)));
+    } catch (e) {
+      if (!String(e).includes('UNIQUE')) throw e;
+    }
+  }
+  throw new Error('could not generate a unique code');
+}
+
 async function requestBooking(env: Env, req: Request, ctx: ExecutionContext) {
   const body = await req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
   const { from, to } = body;
   const err = rangeError(from, to);
   if (err) throw new HttpError(400, err);
+  const checkIn = from as string, checkOut = to as string;
   const name = str(body.name, 100), email = str(body.email, 200).toLowerCase(), phone = str(body.phone, 40);
   const lang = (langs.includes(body.lang as Lang) ? body.lang : 'en') as Lang;
   if (!name) throw new HttpError(400, 'name required');
   if (!isEmail(email)) throw new HttpError(400, 'invalid email');
+  if (!phone) throw new HttpError(400, 'phone required');
+  // items: [{ room, rooms }]; legacy single { room, rooms } still accepted.
+  const raw = Array.isArray(body.items) ? body.items as Record<string, unknown>[] : [{ room: body.room, rooms: body.rooms }];
+  if (!raw.length || raw.length > 20) throw new HttpError(400, 'no rooms selected');
   await verifyTurnstile(env, str(body.turnstile, 4096), req.headers.get('CF-Connecting-IP'));
 
   const data = await loadData(env);
-  const room = roomById(data, body.room);
-  const rooms = int(body.rooms, 1);
-  if (closedNights(data, from as string, to as string).length) throw new HttpError(409, 'closed');
-  const total = price(data, room, from as string, to as string, rooms);
-  if (total == null) throw new HttpError(409, 'not bookable');
-  const free = freeRooms(room, await confirmedOverlapping(env, from as string, to as string), from as string, to as string);
-  if (rooms < 1 || rooms > free) throw new HttpError(409, 'not available');
-
-  const b = await insert(env, {
-    room: room.id, rooms, check_in: from as string, check_out: to as string, name, email, phone, lang,
-    total, deposit: deposit(data, total), status: 'requested', note: '', updated_by: 'guest',
+  if (closedNights(data, checkIn, checkOut).length) throw new HttpError(409, 'closed');
+  const booked = await confirmedOverlapping(env, checkIn, checkOut);
+  const seen = new Set<string>();
+  const items = raw.map((it) => {
+    const room = roomById(data, it?.room);
+    if (seen.has(room.id)) throw new HttpError(400, 'duplicate room');
+    seen.add(room.id);
+    const rooms = int(it?.rooms, 1);
+    const total = price(data, room, checkIn, checkOut, rooms);
+    if (total == null) throw new HttpError(409, 'not bookable');
+    if (rooms < 1 || rooms > freeRooms(room, booked, checkIn, checkOut)) throw new HttpError(409, 'not available');
+    return {
+      room: room.id, rooms, check_in: checkIn, check_out: checkOut, name, email, phone, lang,
+      total, deposit: deposit(data, total), status: 'requested' as const, note: '', updated_by: 'guest',
+    };
   });
-  const mail = guestMail('requested', b, data);
-  const out = deliver(env, ctx, [mail, { ...mail, to: env.RECEPTION_EMAIL ?? '', subject: `[Nueva solicitud] ${b.code} ${b.name}` }]);
-  return { code: b.code, total: b.total, deposit: b.deposit, depositPercent: data.depositPercent, holdHours: data.holdHours, paymentMethods: data.paymentMethods, ...out };
+
+  const bs = await insertGroup(env, items);
+  const mail = guestMail('requested', bs, data);
+  const code = groupCode(bs);
+  const out = deliver(env, ctx, [mail, { ...mail, to: env.RECEPTION_EMAIL ?? '', subject: `[Nueva solicitud] ${code} ${name}` }]);
+  const total = bs.reduce((s, b) => s + b.total, 0), dep = bs.reduce((s, b) => s + b.deposit, 0);
+  return { code, total, deposit: dep, depositPercent: data.depositPercent, holdHours: data.holdHours, ...out };
 }
 
 // ---------- admin ----------
@@ -204,7 +236,7 @@ async function admin(env: Env, req: Request, url: URL, who: string, ctx: Executi
     return { ...b, ...deliver(env, ctx, body.notify ? [guestMail('confirmed', b, f.data)] : []) };
   }
 
-  const m = path.match(/^\/bookings\/([A-Z0-9]+)(\/confirm|\/cancel)?$/);
+  const m = path.match(/^\/bookings\/([A-Z0-9-]+)(\/confirm|\/cancel)?$/);
   if (!m) throw new HttpError(404, 'not found');
   const b = await getBooking(env, m[1]);
 
@@ -264,8 +296,10 @@ export default {
       `UPDATE bookings SET status='expired', updated_at=datetime('now'), updated_by='cron'
        WHERE status='requested' AND created_at < datetime('now', ?) RETURNING *`,
     ).bind(`-${data.holdHours} hours`).all<Booking>();
-    for (const b of results) {
-      const mail = guestMail('expired', b, data);
+    const groups = new Map<string, Booking[]>();
+    for (const b of results) groups.set(b.code.split('-')[0], [...(groups.get(b.code.split('-')[0]) ?? []), b]);
+    for (const bs of groups.values()) {
+      const mail = guestMail('expired', bs, data);
       if (env.MAIL_MODE === 'stub') console.log(`[mail stub] to=${mail.to} subject=${mail.subject}`);
       else await send(env, mail);
     }

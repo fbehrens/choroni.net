@@ -20,28 +20,51 @@ const i18n = { lang, t, images, houses: { hostal: ui[lang].prices.hostal, casano
   </section>
 
   <section class="wrap narrow booking">
-    <form id="search" class="book-search">
+    <ol class="book-steps" id="steps">
+      {t.steps.map((s, i) => <li data-step={i + 1}><span>{i + 1}</span>{s}</li>)}
+    </ol>
+
+    <p id="msg" class="notice" hidden></p>
+
+    <!-- 1: dates -->
+    <form id="step1" class="book-search">
       <label>{t.checkIn}<input type="date" name="from" required /></label>
       <label>{t.checkOut}<input type="date" name="to" required /></label>
       <button class="btn" type="submit">{t.search}</button>
     </form>
 
-    <p id="msg" class="notice" hidden></p>
-    <div id="results"></div>
+    <!-- 2: rooms -->
+    <div id="step2" hidden>
+      <p class="book-stay"><span id="stay2"></span> <button class="btn ghost small" type="button" data-back="1">{t.back}</button></p>
+      <p class="muted">{t.pick}</p>
+      <div id="results"></div>
+      <div class="book-bar">
+        <span id="sum2"></span>
+        <button class="btn" type="button" id="reserve" disabled></button>
+      </div>
+    </div>
 
-    <form id="request" class="book-request" hidden>
-      <img id="req-img" class="book-photo" alt="" hidden />
-      <h2 id="req-title"></h2>
-      <p id="req-summary" class="muted"></p>
-      <label>{t.rooms}<select name="rooms"></select></label>
+    <!-- 3: guest details -->
+    <form id="step3" class="book-request" hidden>
+      <h2>{t.selected}</h2>
+      <p class="muted" id="stay3"></p>
+      <ul id="chosen" class="book-chosen"></ul>
+      <p id="sum3"></p>
       <label>{t.name}<input name="name" required maxlength="100" autocomplete="name" /></label>
       <label>{t.email}<input name="email" type="email" required maxlength="200" autocomplete="email" /></label>
-      <label>{t.phone} <span class="muted small">({t.optional})</span><input name="phone" type="tel" maxlength="40" autocomplete="tel" /></label>
+      <label>{t.phone}<input name="phone" type="tel" required maxlength="40" autocomplete="tel" /></label>
       {turnstileSiteKey && <div class="cf-turnstile" data-sitekey={turnstileSiteKey}></div>}
-      <button class="btn" type="submit">{t.request}</button>
+      <div class="book-actions">
+        <button class="btn ghost" type="button" data-back="2">{t.back}</button>
+        <button class="btn" type="submit">{t.submit}</button>
+      </div>
     </form>
 
-    <div id="done" hidden></div>
+    <!-- 4: done -->
+    <div id="step4" class="book-done" hidden>
+      <p class="book-done-text">{t.done}</p>
+      <p class="muted">{t.code}:</p><p class="book-code" id="code"></p>
+    </div>
   </section>
 
   {turnstileSiteKey && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
@@ -51,19 +74,28 @@ const i18n = { lang, t, images, houses: { hostal: ui[lang].prices.hostal, casano
 <script>
   import { showMails } from '../../scripts/mail-popup';
   type Room = { id: string; house: string; guests: number | null; label: string; qty: number; free: number; total: number | null; deposit: number | null };
-  type Method = { name: string; details: string; note: Record<string, string> };
   const { lang, t, images, houses } = JSON.parse(document.getElementById('book-i18n')!.textContent!);
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const search = $<HTMLFormElement>('search'), request = $<HTMLFormElement>('request');
-  const msg = $('msg'), results = $('results'), done = $('done');
+  const step1 = $<HTMLFormElement>('step1'), step3 = $<HTMLFormElement>('step3');
+  const msg = $('msg'), results = $('results'), reserve = $<HTMLButtonElement>('reserve');
   const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-  const fill = (s: string, v: Record<string, unknown>) => s.replace(/\{(\w+)\}/g, (_, k) => esc(v[k]));
   const img = (r: Room, cls: string) => images[r.id] ? `<img class="${cls}" src="/images/${images[r.id]}.jpg" alt="${esc(r.label)}" loading="lazy" />` : '';
   const show = (text: string | null) => { msg.hidden = !text; msg.textContent = text ?? ''; };
 
+  function go(n: number) {
+    [1, 2, 3, 4].forEach((i) => { $(`step${i}`).hidden = i !== n; });
+    document.querySelectorAll<HTMLElement>('#steps li').forEach((li) => {
+      const i = Number(li.dataset.step);
+      li.classList.toggle('active', i === n); li.classList.toggle('past', i < n);
+    });
+    if (n !== 1) $('steps').scrollIntoView({ behavior: 'smooth' });
+  }
+  document.querySelectorAll<HTMLElement>('[data-back]').forEach((b) =>
+    b.addEventListener('click', () => { show(null); go(Number(b.dataset.back)); }));
+
   // Dates: default tomorrow + 2 nights, Venezuela time
   const day = (offset: number, base = new Date(Date.now() - 4 * 3600e3)) => new Date(base.getTime() + offset * 864e5).toISOString().slice(0, 10);
-  const fromIn = search.elements.namedItem('from') as HTMLInputElement, toIn = search.elements.namedItem('to') as HTMLInputElement;
+  const fromIn = step1.elements.namedItem('from') as HTMLInputElement, toIn = step1.elements.namedItem('to') as HTMLInputElement;
   const params = new URLSearchParams(location.search);
   fromIn.min = day(0); fromIn.value = params.get('from') || day(1);
   toIn.value = params.get('to') || day(3);
@@ -73,95 +105,113 @@ const i18n = { lang, t, images, houses: { hostal: ui[lang].prices.hostal, casano
   };
   fromIn.addEventListener('change', syncMin); syncMin();
 
-  let current: { from: string; to: string; nights: number } | null = null;
-  let chosen: Room | null = null;
+  let current = { from: '', to: '', nights: 0 };
+  let rooms: Room[] = [];
   let pct = 25;
+  const qty = new Map<string, number>();
+  const selection = () => rooms.filter((r) => (qty.get(r.id) ?? 0) > 0).map((r) => ({ r, n: qty.get(r.id)! }));
+  const totals = () => {
+    const sel = selection();
+    const total = sel.reduce((s, { r, n }) => s + r.total! * n, 0);
+    return { n: sel.reduce((s, x) => s + x.n, 0), total, deposit: sel.reduce((s, { r, n }) => s + Math.ceil((r.total! * n * pct) / 100), 0) };
+  };
+  const stayText = () => `${current.from} → ${current.to} · ${current.nights} ${t.nights}`;
+  const sumText = ({ total, deposit }: { total: number; deposit: number }) => `${t.total} US$ ${total} · ${t.deposit} US$ ${deposit}`;
 
-  search.addEventListener('submit', async (e) => {
+  // 1 → 2
+  step1.addEventListener('submit', async (e) => {
     e.preventDefault();
-    request.hidden = true; done.hidden = true; results.innerHTML = ''; show(null);
+    show(null);
     const from = fromIn.value, to = toIn.value;
     history.replaceState(null, '', `?from=${from}&to=${to}`);
-    const res = await fetch(`/api/availability?from=${from}&to=${to}&lang=${lang}`);
-    const data = await res.json();
-    if (!res.ok) return show(data.error || t.error);
-    if (data.closed.length) return show(t.closed);
-    pct = data.depositPercent;
-    current = { from, to, nights: Math.round((Date.parse(to) - Date.parse(from)) / 864e5) };
-    const rooms: Room[] = data.rooms;
-    if (!rooms.some((r) => r.free > 0)) return show(t.none);
-    results.innerHTML = Object.entries(houses).map(([key, name]) => {
-      const rows = rooms.filter((r) => r.house === key && r.free > 0 && r.total != null);
-      if (!rows.length) return '';
-      return `<h3>${esc(name)}</h3><div class="table-wrap"><table class="prices book-table">
-        <thead><tr><th>${t.room}</th><th>${t.guests}</th><th>${t.free}</th><th>${t.total}<br><span class="small">${current!.nights} ${t.nights}</span></th><th></th></tr></thead>
-        <tbody>${rows.map((r) => `<tr><td><div class="book-room">${img(r, 'book-thumb')}<span>${esc(r.label)}</span></div></td><td>${r.guests ?? ''}</td><td>${r.free}</td>
-          <td>US$ ${r.total}<br><span class="muted small">${t.deposit} ${r.deposit}</span></td>
-          <td><button class="btn ghost small" type="button" data-room="${esc(r.id)}">${t.select}</button></td></tr>`).join('')}
-        </tbody></table></div>`;
-    }).join('') + `<p class="muted small">${t.terms}</p>`;
-    results.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((b) =>
-      b.addEventListener('click', () => choose(rooms.find((r) => r.id === b.dataset.room)!)));
+    const btn = step1.querySelector('button')!;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/availability?from=${from}&to=${to}&lang=${lang}`);
+      const data = await res.json();
+      if (!res.ok) return show(data.error || t.error);
+      if (data.closed.length) return show(t.closed);
+      pct = data.depositPercent;
+      current = { from, to, nights: Math.round((Date.parse(to) - Date.parse(from)) / 864e5) };
+      rooms = (data.rooms as Room[]).filter((r) => r.free > 0 && r.total != null);
+      if (!rooms.length) return show(t.none);
+      qty.clear();
+      renderRooms();
+      go(2);
+    } catch {
+      show(t.error);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
-  const rooms = request.elements.namedItem('rooms') as HTMLSelectElement;
-  function updateSummary() {
-    const n = Number(rooms.value);
-    $('req-summary').textContent = `${current!.from} → ${current!.to} · ${current!.nights} ${t.nights} · ${t.total} US$ ${chosen!.total! * n} · ${t.deposit} US$ ${Math.ceil((chosen!.total! * n * pct) / 100)}`;
+  function renderRooms() {
+    $('stay2').textContent = stayText();
+    results.innerHTML = Object.entries(houses).map(([key, name]) => {
+      const rows = rooms.filter((r) => r.house === key);
+      if (!rows.length) return '';
+      return `<h3>${esc(name)}</h3><div class="table-wrap"><table class="prices book-table">
+        <thead><tr><th>${t.room}</th><th>${t.guests}</th><th>${t.total}<br><span class="small">${current.nights} ${t.nights}</span></th><th>${t.rooms}</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td><div class="book-room">${img(r, 'book-thumb')}<span>${esc(r.label)}</span></div></td><td>${r.guests ?? ''}</td>
+          <td>US$ ${r.total}<br><span class="muted small">${t.deposit} ${r.deposit}</span></td>
+          <td><select class="book-qty" data-room="${esc(r.id)}" aria-label="${esc(r.label)}">${Array.from({ length: r.free + 1 }, (_, i) => `<option>${i}</option>`).join('')}</select>
+            <br><span class="muted small">${r.free} ${t.free.toLowerCase()}</span></td></tr>`).join('')}
+        </tbody></table></div>`;
+    }).join('') + `<p class="muted small">${t.terms}</p>`;
+    results.querySelectorAll<HTMLSelectElement>('select[data-room]').forEach((s) =>
+      s.addEventListener('change', () => { qty.set(s.dataset.room!, Number(s.value)); updateBar(); }));
+    updateBar();
   }
-  function choose(r: Room) {
-    chosen = r;
-    $('req-title').textContent = r.label;
-    const photo = $<HTMLImageElement>('req-img');
-    photo.hidden = !images[r.id];
-    if (images[r.id]) { photo.src = `/images/${images[r.id]}.jpg`; photo.alt = r.label; }
-    rooms.innerHTML = Array.from({ length: r.free }, (_, i) => `<option>${i + 1}</option>`).join('');
-    rooms.closest('label')!.hidden = r.free < 2;
-    updateSummary();
-    request.hidden = false;
-    request.scrollIntoView({ behavior: 'smooth' });
+  function updateBar() {
+    const tt = totals();
+    $('sum2').textContent = tt.n ? sumText(tt) : '';
+    reserve.disabled = !tt.n;
+    reserve.textContent = tt.n === 1 ? t.reserveOne : t.reserve.replace('{n}', String(tt.n || ''));
+    results.querySelectorAll<HTMLSelectElement>('select[data-room]').forEach((s) =>
+      s.closest('tr')!.classList.toggle('chosen', Number(s.value) > 0));
   }
-  rooms.addEventListener('change', updateSummary);
 
-  request.addEventListener('submit', async (e) => {
+  // 2 → 3
+  reserve.addEventListener('click', () => {
+    $('stay3').textContent = stayText();
+    $('chosen').innerHTML = selection().map(({ r, n }) =>
+      `<li>${img(r, 'book-thumb')}<span>${n} × ${esc(r.label)}<br><span class="muted small">US$ ${r.total! * n}</span></span></li>`).join('');
+    $('sum3').textContent = sumText(totals());
+    go(3);
+  });
+
+  // 3 → 4
+  step3.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const btn = request.querySelector<HTMLButtonElement>('button[type=submit]')!;
-    const f = new FormData(request);
+    const btn = step3.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const f = new FormData(step3);
     btn.disabled = true; btn.textContent = t.sending; show(null);
     try {
       const res = await fetch('/api/bookings', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          lang, from: current!.from, to: current!.to, room: chosen!.id, rooms: Number(f.get('rooms') || 1),
+          lang, from: current.from, to: current.to, items: selection().map(({ r, n }) => ({ room: r.id, rooms: n })),
           name: f.get('name'), email: f.get('email'), phone: f.get('phone'), turnstile: f.get('cf-turnstile-response') || '',
         }),
       });
       const data = await res.json();
-      if (!res.ok) { show(res.status === 409 ? t.notAvailable : data.error || t.error); return; }
-      const v = { ...data, hours: data.holdHours, email: f.get('email') };
-      done.innerHTML = `<div class="book-done">
-        <h2>${t.done}</h2>
-        <p>${t.code}:</p><p class="book-code">${esc(data.code)}</p>
-        <p>${fill(t.payWithin, v)}</p>
-        <table class="prices"><tbody>
-          <tr><td>${t.total}</td><td>US$ ${data.total}</td></tr>
-          <tr><td>${t.deposit} (${data.depositPercent}%)</td><td><strong>US$ ${data.deposit}</strong></td></tr>
-          <tr><td>${t.rest}</td><td>US$ ${data.total - data.deposit}</td></tr>
-        </tbody></table>
-        <h3>${t.methods}</h3>
-        <ul class="book-methods">${data.paymentMethods.map((m: Method) =>
-          `<li><strong>${esc(m.name)}</strong><br>${esc(m.details)}<br><span class="muted small">${esc(m.note[lang] ?? m.note.en)}</span></li>`).join('')}</ul>
-        <p class="muted">${fill(t.emailSent, v)}</p></div>`;
-      request.hidden = true; results.innerHTML = ''; search.hidden = true; done.hidden = false;
-      done.scrollIntoView({ behavior: 'smooth' });
+      if (!res.ok) {
+        show(res.status === 409 ? t.notAvailable : data.error || t.error);
+        if (res.status === 409) step1.requestSubmit();
+        return;
+      }
+      $('code').textContent = data.code;
+      step3.reset();
+      go(4);
       showMails(data.mails);
     } catch {
       show(t.error);
     } finally {
-      btn.disabled = false; btn.textContent = t.request;
+      btn.disabled = false; btn.textContent = t.submit;
       (window as any).turnstile?.reset();
     }
   });
 
-  if (params.get('from')) search.requestSubmit();
+  go(1);
+  if (params.get('from')) step1.requestSubmit();
 </script>

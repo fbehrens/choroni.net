@@ -183,6 +183,20 @@ table.prices { width: 100%; border-collapse: collapse; font-size: .95rem; backgr
 .btn.small { padding: .4rem .9rem; font-size: .85rem; cursor: pointer; }
 button.btn { cursor: pointer; font-family: inherit; }
 button.btn:disabled { opacity: .5; cursor: default; }
+.book-steps { list-style: none; display: flex; gap: .5rem; padding: 0; margin: 0 0 1.5rem; counter-reset: none; flex-wrap: wrap; }
+.book-steps li { flex: 1 1 0; min-width: 7rem; display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; font-size: .85rem; color: var(--muted); border-bottom: 3px solid var(--line); }
+.book-steps li span { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1px solid var(--line); font-weight: 600; flex-shrink: 0; }
+.book-steps li.past { color: var(--ink); border-color: var(--accent); }
+.book-steps li.active { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+.book-steps li.active span, .book-steps li.past span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.book-stay { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; font-weight: 600; }
+.book-qty { font: inherit; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.book-table tr.chosen td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.book-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 1rem; justify-content: flex-end; align-items: center; flex-wrap: wrap; padding: .9rem 1rem; margin-top: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 -4px 14px rgba(0,0,0,.06); }
+.book-chosen { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.book-chosen li { display: flex; gap: .8rem; align-items: center; }
+.book-actions { display: flex; gap: .8rem; justify-content: space-between; }
+.book-done-text { font-size: 1.15rem; font-weight: 600; }
 .book-done { padding: 1.5rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
 .book-code { font: 600 2rem/1 ui-monospace, monospace; letter-spacing: .15em; color: var(--accent); }
 .book-methods { padding-left: 1.2rem; }

@@ -49,10 +49,10 @@ type Dict = {
   };
   booking: {
     title: string; lead: string; checkIn: string; checkOut: string; search: string; nights: string;
-    room: string; guests: string; free: string; total: string; deposit: string; select: string; none: string;
-    closed: string; rooms: string; name: string; email: string; phone: string; optional: string; request: string;
-    sending: string; error: string; notAvailable: string; done: string; code: string; payWithin: string;
-    rest: string; methods: string; emailSent: string; terms: string;
+    room: string; guests: string; free: string; total: string; deposit: string; none: string;
+    closed: string; rooms: string; name: string; email: string; phone: string; submit: string;
+    sending: string; error: string; notAvailable: string; done: string; code: string; terms: string;
+    steps: [string, string, string, string]; pick: string; reserve: string; reserveOne: string; back: string; selected: string;
   };
 };
 
@@ -145,15 +145,19 @@ const en: Dict = {
   booking: {
     title: 'Book online', lead: 'Choose your dates to see which rooms are available. You pay a {pct}% deposit in advance; the rest is paid in cash on arrival.',
     checkIn: 'Check-in', checkOut: 'Check-out', search: 'Show available rooms', nights: 'nights',
-    room: 'Room', guests: 'Guests', free: 'Available', total: 'Total', deposit: 'Deposit', select: 'Select', none: 'Sorry, no rooms are available for these dates.',
+    room: 'Room', guests: 'Guests', free: 'Available', total: 'Total', deposit: 'Deposit', none: 'Sorry, no rooms are available for these dates.',
     closed: 'Online booking is not possible for these dates (Christmas / New Year). Please contact us via WhatsApp.',
-    rooms: 'Number of rooms', name: 'Full name', email: 'Email', phone: 'Phone / WhatsApp', optional: 'optional', request: 'Request booking',
+    rooms: 'Rooms', name: 'Full name', email: 'Email', phone: 'Phone / WhatsApp',
     sending: 'Sending…', error: 'Something went wrong. Please try again or contact us via WhatsApp.',
-    notAvailable: 'This room has just been booked. Please choose another one.',
-    done: 'Thank you! Your booking request has been received.', code: 'Your booking code',
-    payWithin: 'Please pay the deposit of US$ {deposit} within {hours} hours with one of the methods below and put the code {code} in the payment reference. The booking is confirmed once we have received your payment.',
-    rest: 'Remaining amount, paid in cash on arrival', methods: 'Payment methods',
-    emailSent: 'We have sent these details to {email}.', terms: 'Prices in US$ for the whole stay.',
+    notAvailable: 'Some of the selected rooms have just been booked. Please choose again.',
+    done: 'We have sent you an email with payment instructions. Your booking is confirmed when the payment is received.', code: 'Your booking code', terms: 'Prices in US$ for the whole stay.',
+    submit: 'Submit',
+    steps: ['Dates', 'Rooms', 'Your details', 'Done'],
+    pick: 'Select one or more rooms.',
+    reserve: 'Reserve {n} rooms',
+    reserveOne: 'Reserve 1 room',
+    back: 'Back',
+    selected: 'Your selection',
   },
 };
 
@@ -246,15 +250,19 @@ const es: Dict = {
   booking: {
     title: 'Reservar', lead: 'Elija sus fechas para ver las habitaciones disponibles. Se paga un abono del {pct}% por adelantado; el resto en efectivo a la llegada.',
     checkIn: 'Llegada', checkOut: 'Salida', search: 'Ver habitaciones disponibles', nights: 'noches',
-    room: 'Habitación', guests: 'Personas', free: 'Disponibles', total: 'Total', deposit: 'Abono', select: 'Elegir', none: 'Lo sentimos, no hay habitaciones disponibles para estas fechas.',
+    room: 'Habitación', guests: 'Personas', free: 'Disponibles', total: 'Total', deposit: 'Abono', none: 'Lo sentimos, no hay habitaciones disponibles para estas fechas.',
     closed: 'No es posible reservar en línea para estas fechas (Navidad / Año Nuevo). Por favor contáctenos por WhatsApp.',
-    rooms: 'Número de habitaciones', name: 'Nombre completo', email: 'Correo electrónico', phone: 'Teléfono / WhatsApp', optional: 'opcional', request: 'Solicitar reserva',
+    rooms: 'Habitaciones', name: 'Nombre completo', email: 'Correo electrónico', phone: 'Teléfono / WhatsApp',
     sending: 'Enviando…', error: 'Algo salió mal. Inténtelo de nuevo o contáctenos por WhatsApp.',
-    notAvailable: 'Esta habitación acaba de ser reservada. Por favor elija otra.',
-    done: '¡Gracias! Hemos recibido su solicitud de reserva.', code: 'Su código de reserva',
-    payWithin: 'Por favor pague el abono de US$ {deposit} dentro de {hours} horas con uno de los métodos indicados e indique el código {code} como referencia del pago. La reserva queda confirmada al recibir su pago.',
-    rest: 'Resto, a pagar en efectivo a la llegada', methods: 'Métodos de pago',
-    emailSent: 'Le hemos enviado estos datos a {email}.', terms: 'Precios en US$ por toda la estadía.',
+    notAvailable: 'Algunas de las habitaciones elegidas acaban de ser reservadas. Por favor elija de nuevo.',
+    done: 'Le hemos enviado un correo con las instrucciones de pago. Su reserva queda confirmada al recibir el pago.', code: 'Su código de reserva', terms: 'Precios en US$ por toda la estadía.',
+    submit: 'Enviar',
+    steps: ['Fechas', 'Habitaciones', 'Sus datos', 'Listo'],
+    pick: 'Elija una o varias habitaciones.',
+    reserve: 'Reservar {n} habitaciones',
+    reserveOne: 'Reservar 1 habitación',
+    back: 'Volver',
+    selected: 'Su selección',
   },
 };
 
@@ -347,15 +355,19 @@ const de: Dict = {
   booking: {
     title: 'Online buchen', lead: 'Wählen Sie Ihre Reisedaten, um freie Zimmer zu sehen. Sie zahlen {pct} % im Voraus an, den Rest bar bei Ankunft.',
     checkIn: 'Anreise', checkOut: 'Abreise', search: 'Freie Zimmer anzeigen', nights: 'Nächte',
-    room: 'Zimmer', guests: 'Personen', free: 'Frei', total: 'Gesamt', deposit: 'Anzahlung', select: 'Wählen', none: 'Leider sind für diese Daten keine Zimmer frei.',
+    room: 'Zimmer', guests: 'Personen', free: 'Frei', total: 'Gesamt', deposit: 'Anzahlung', none: 'Leider sind für diese Daten keine Zimmer frei.',
     closed: 'Für diese Daten (Weihnachten / Silvester) ist keine Online-Buchung möglich. Bitte kontaktieren Sie uns per WhatsApp.',
-    rooms: 'Anzahl Zimmer', name: 'Vor- und Nachname', email: 'E-Mail', phone: 'Telefon / WhatsApp', optional: 'optional', request: 'Buchung anfragen',
+    rooms: 'Zimmer', name: 'Vor- und Nachname', email: 'E-Mail', phone: 'Telefon / WhatsApp',
     sending: 'Wird gesendet…', error: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut oder schreiben Sie uns per WhatsApp.',
-    notAvailable: 'Dieses Zimmer wurde gerade gebucht. Bitte wählen Sie ein anderes.',
-    done: 'Vielen Dank! Ihre Buchungsanfrage ist eingegangen.', code: 'Ihr Buchungscode',
-    payWithin: 'Bitte zahlen Sie die Anzahlung von US$ {deposit} innerhalb von {hours} Stunden über eine der folgenden Zahlungsarten und geben Sie den Code {code} als Verwendungszweck an. Die Buchung ist bestätigt, sobald Ihre Zahlung eingegangen ist.',
-    rest: 'Restbetrag, bar bei Ankunft', methods: 'Zahlungsarten',
-    emailSent: 'Wir haben Ihnen diese Angaben an {email} geschickt.', terms: 'Preise in US$ für den gesamten Aufenthalt.',
+    notAvailable: 'Einige der gewählten Zimmer wurden gerade gebucht. Bitte wählen Sie erneut.',
+    done: 'Wir haben Ihnen eine E-Mail mit den Zahlungsinformationen geschickt. Ihre Buchung ist bestätigt, sobald die Zahlung eingegangen ist.', code: 'Ihr Buchungscode', terms: 'Preise in US$ für den gesamten Aufenthalt.',
+    submit: 'Absenden',
+    steps: ['Reisedaten', 'Zimmer', 'Ihre Angaben', 'Fertig'],
+    pick: 'Wählen Sie ein oder mehrere Zimmer.',
+    reserve: '{n} Zimmer reservieren',
+    reserveOne: '1 Zimmer reservieren',
+    back: 'Zurück',
+    selected: 'Ihre Auswahl',
   },
 };
 

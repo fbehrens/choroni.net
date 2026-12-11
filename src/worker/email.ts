@@ -51,27 +51,31 @@ const T: Record<Lang, Record<string, string>> = {
 
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
 
-export function guestMail(kind: Kind, b: Booking, data: BookingData): Mail {
+/** Code shown to the guest: the shared base code for a multi-room request (ABC123-1, -2 → ABC123). */
+export const groupCode = (bs: Booking[]) => (bs.length > 1 ? bs[0].code.split('-')[0] : bs[0].code);
+
+export function guestMail(kind: Kind, booking: Booking | Booking[], data: BookingData): Mail {
+  const bs = Array.isArray(booking) ? booking : [booking];
+  const b = bs[0];
   const t = T[b.lang] ?? T.en;
-  const room = data.rooms.find((r) => r.id === b.room);
-  const v = {
-    code: b.code, name: b.name, total: b.total, deposit: b.deposit, rest: b.total - b.deposit,
-    pct: data.depositPercent, hours: data.holdHours,
-  };
+  const total = bs.reduce((s, x) => s + x.total, 0), dep = bs.reduce((s, x) => s + x.deposit, 0);
+  const code = groupCode(bs);
+  const v = { code, name: b.name, total, deposit: dep, rest: total - dep, pct: data.depositPercent, hours: data.holdHours };
   const f = (k: string) => fill(t[k], v);
+  const label = (x: Booking) => data.rooms.find((r) => r.id === x.room)?.label[x.lang] ?? x.room;
   const details = [
-    `${t.code}: ${b.code}`,
+    `${t.code}: ${code}`,
     `${t.stay}: ${b.check_in} → ${b.check_out}`,
-    `${t.room}: ${b.rooms > 1 ? b.rooms + ' × ' : ''}${room?.label[b.lang] ?? b.room}`,
-    `${t.total}: US$ ${b.total}`,
-    `${t.deposit}: US$ ${b.deposit}`,
-    `${t.rest}: US$ ${b.total - b.deposit}`,
+    ...bs.map((x) => `${t.room}: ${x.rooms > 1 ? x.rooms + ' × ' : ''}${label(x)}${bs.length > 1 ? ` (US$ ${x.total})` : ''}`),
+    `${t.total}: US$ ${total}`,
+    `${t.deposit}: US$ ${dep}`,
+    `${t.rest}: US$ ${total - dep}`,
   ].join('\n');
 
   let body: string[];
   if (kind === 'requested') {
     const methods = data.paymentMethods.map((m) => `• ${m.name}: ${m.details}\n  ${m.note[b.lang] ?? m.note.en}`).join('\n');
-    body = [f('requested_intro'), `\n    ${b.code}\n`, f('requested_pay'), '', details, '', `${t.methods}:`, methods, '', f('requested_note')];
+    body = [f('requested_intro'), `\n    ${code}\n`, f('requested_pay'), '', details, '', `${t.methods}:`, methods, '', f('requested_note')];
   } else if (kind === 'confirmed') {
     body = [f('confirmed_intro'), '', details, '', f('confirmed_rest')];
   } else {

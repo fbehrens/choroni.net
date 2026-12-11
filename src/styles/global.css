@@ -205,6 +205,7 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .admin-cal th, .admin-cal td { border: 1px solid var(--line); padding: 0; height: 1.9rem; text-align: center; }
 .admin-cal thead th { width: 2rem; font-weight: 500; color: var(--muted); line-height: 1.2; padding: .2rem 0; }
 .admin-cal thead th:first-child, .admin-cal tbody th, .admin-cal tfoot th { width: 11rem; text-align: left; padding: 0 .5rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-cal thead th:first-child, .admin-cal tbody th, .admin-cal tfoot th { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: inset -1px 0 0 var(--line), 2px 0 4px rgba(0,0,0,.06); }
 .admin-cal tr.house th { background: var(--sand); font-weight: 600; }
 .admin-cal tr.over th { color: #b3261e; }
 .admin-cal .we { background: #f6f2ea; }

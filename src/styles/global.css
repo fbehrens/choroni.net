@@ -191,6 +191,29 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .admin-table td { vertical-align: top; }
 .admin-table .code { font: 600 1rem ui-monospace, monospace; letter-spacing: .08em; }
 .admin-table .actions { white-space: nowrap; }
+.seg { display: inline-flex; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 999px 0 0 999px; }
+.seg .btn:last-child { border-radius: 0 999px 999px 0; margin-left: -1px; }
+.seg .btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+#month-label { display: inline-block; min-width: 9em; text-align: center; text-transform: capitalize; }
+.admin-cal { border-collapse: collapse; font-size: .8rem; table-layout: fixed; min-width: 100%; }
+.admin-cal th, .admin-cal td { border: 1px solid var(--line); padding: 0; height: 1.9rem; text-align: center; }
+.admin-cal thead th { width: 2rem; font-weight: 500; color: var(--muted); line-height: 1.2; padding: .2rem 0; }
+.admin-cal thead th:first-child, .admin-cal tbody th, .admin-cal tfoot th { width: 11rem; text-align: left; padding: 0 .5rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-cal tr.house th { background: var(--sand); font-weight: 600; }
+.admin-cal tr.over th { color: #b3261e; }
+.admin-cal .we { background: #f6f2ea; }
+.admin-cal .today { box-shadow: inset 0 0 0 2px var(--accent); }
+.admin-cal td.bk { padding: 2px 1px; }
+.admin-cal td.bk button { all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; padding: 0 .4rem; cursor: pointer;
+  background: hsl(var(--h) 45% 85%); border: 1px solid hsl(var(--h) 40% 60%); border-radius: 6px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; line-height: 1.6rem; }
+.admin-cal td.bk button:hover { background: hsl(var(--h) 50% 75%); }
+.admin-cal td.cont-l button { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-style: dashed; }
+.admin-cal td.cont-r button { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-style: dashed; }
+.admin-cal tfoot td { color: var(--muted); }
+.admin-cal tfoot td.full { color: #b3261e; font-weight: 600; }
 .admin-dlg { border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; width: min(640px, 95vw); }
 .admin-dlg::backdrop { background: rgba(0,0,0,.35); }
 .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }

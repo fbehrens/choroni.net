@@ -4,7 +4,13 @@ import Admin from '../../layouts/Admin.astro';
 <Admin title="Reservas" page="bookings">
   <h1>Reservas confirmadas</h1>
   <p class="admin-toolbar">
-    <label>Desde <input id="from" type="date" /></label>
+    <span class="seg" role="group" aria-label="Vista">
+      <button class="btn ghost small" data-view="table">Tabla</button><button class="btn ghost small" data-view="cal">Calendario</button>
+    </span>
+    <span id="month-nav" hidden><button class="btn ghost small" data-month="-1" aria-label="Mes anterior">‹</button>
+      <strong id="month-label"></strong>
+      <button class="btn ghost small" data-month="1" aria-label="Mes siguiente">›</button></span>
+    <label id="from-row">Desde <input id="from" type="date" /></label>
     <input id="q" type="search" placeholder="Buscar código, nombre, correo…" size="30" />
     <button id="new" class="btn small">+ Nueva reserva</button>
   </p>
@@ -35,7 +41,7 @@ import Admin from '../../layouts/Admin.astro';
 
 <script>
   import { showMails } from '../../scripts/mail-popup';
-  import { api, esc, fmtDate, house, nights, roomLabel, rooms, showWho, today, type Booking } from '../../scripts/admin';
+  import { api, esc, fmtDate, house, nights, roomLabel, rooms, showWho, today, type Booking, type Room } from '../../scripts/admin';
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const list = $('list'), q = $<HTMLInputElement>('q'), from = $<HTMLInputElement>('from');
   const dlg = $<HTMLDialogElement>('dlg'), form = $<HTMLFormElement>('form');
@@ -43,12 +49,29 @@ import Admin from '../../layouts/Admin.astro';
   from.value = today();
   let data: Booking[] = [];
   let editing: Booking | null = null;
+  let view: 'table' | 'cal' = localStorage.getItem('bookings-view') === 'cal' ? 'cal' : 'table';
+  let month = today().slice(0, 7); // YYYY-MM shown in calendar view
+
+  const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const monthStart = () => month + '-01';
+  const monthEnd = () => addDays(new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10), -1);
+
+  function setView(v: typeof view) {
+    view = v;
+    localStorage.setItem('bookings-view', v);
+    document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    $('month-nav').hidden = v !== 'cal';
+    $('from-row').hidden = v === 'cal';
+    load();
+  }
 
   async function load() {
     const all = await rooms();
-    const res = await api<Booking[]>('GET', `/bookings?status=confirmed&from=${from.value}&q=${encodeURIComponent(q.value)}`);
+    const start = view === 'cal' ? monthStart() : from.value;
+    const res = await api<Booking[]>('GET', `/bookings?status=confirmed&from=${start}&q=${encodeURIComponent(q.value)}`);
     if (!res) return;
     data = res;
+    if (view === 'cal') return calendar(all);
     if (!data.length) { list.innerHTML = '<p class="notice soft">No hay reservas.</p>'; return; }
     list.innerHTML = `<table class="prices admin-table"><thead><tr>
       <th>Llegada</th><th>Salida</th><th>Habitación</th><th>Huésped</th><th>Código</th><th>Total / abono</th><th>Nota</th><th></th></tr></thead><tbody>
@@ -62,6 +85,56 @@ import Admin from '../../layouts/Admin.astro';
         <td class="actions"><button class="btn ghost small" data-edit="${esc(b.code)}">Editar</button>
           <button class="btn ghost small" data-del="${esc(b.code)}">Eliminar</button></td></tr>`).join('')}
       </tbody></table>`;
+  }
+
+  /** Room-occupancy grid for one month: one row per room unit, bookings as bars. */
+  function calendar(all: Room[]) {
+    const first = monthStart(), last = monthEnd(), now = today();
+    $('month-label').textContent = new Date(first + 'T00:00:00Z').toLocaleDateString('es-VE', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+    const days: string[] = [];
+    for (let d = first; d <= last; d = addDays(d, 1)) days.push(d);
+    const inMonth = data.filter((b) => b.check_in <= last && b.check_out > first);
+    const occupied = days.map(() => 0);
+    const total = all.reduce((n, r) => n + r.qty, 0);
+    const dayCls = (d: string) => [new Date(d + 'T00:00:00Z').getUTCDay() % 6 === 0 ? 'we' : '', d === now ? 'today' : ''].join(' ');
+    const hue = (code: string) => [...code].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+
+    let rows = '', lastHouse = '';
+    for (const r of all) {
+      if (r.house !== lastHouse) {
+        lastHouse = r.house;
+        rows += `<tr class="house"><th colspan="${days.length + 1}">${esc(house(all, r.id))}</th></tr>`;
+      }
+      // Greedily assign each booked room to a unit; extra rows mean overbooking.
+      const units: { end: string; items: Booking[] }[] = Array.from({ length: r.qty }, () => ({ end: '', items: [] }));
+      for (const b of inMonth.filter((x) => x.room === r.id).sort((x, y) => x.check_in.localeCompare(y.check_in))) {
+        for (let k = 0; k < b.rooms; k++) {
+          let u = units.find((x) => x.end <= b.check_in);
+          if (!u) units.push((u = { end: '', items: [] }));
+          u.end = b.check_out; u.items.push(b);
+        }
+      }
+      units.forEach((u, i) => {
+        let cells = '', di = 0;
+        for (const b of u.items) {
+          const s = Math.max(0, days.indexOf(b.check_in < first ? first : b.check_in));
+          const e = b.check_out > last ? days.length : days.indexOf(b.check_out);
+          for (; di < s; di++) cells += `<td class="${dayCls(days[di])}"></td>`;
+          for (let k = s; k < e; k++) occupied[k]++;
+          cells += `<td colspan="${e - s}" class="bk${b.check_in < first ? ' cont-l' : ''}${b.check_out > addDays(last, 1) ? ' cont-r' : ''}" style="--h:${hue(b.code)}">
+            <button data-edit="${esc(b.code)}" title="${esc(`${b.name} · ${b.code}\n${fmtDate(b.check_in)} → ${fmtDate(b.check_out)} (${nights(b)} noches)\nUS$ ${b.total} (abono ${b.deposit})${b.note ? '\n' + b.note : ''}`)}">${esc(b.name)}</button></td>`;
+          di = e;
+        }
+        for (; di < days.length; di++) cells += `<td class="${dayCls(days[di])}"></td>`;
+        const over = i >= r.qty;
+        rows += `<tr${over ? ' class="over"' : ''}><th>${esc(r.label.es)}${r.qty > 1 ? ` <span class="muted">#${i + 1}</span>` : ''}${over ? ' ⚠︎' : ''}</th>${cells}</tr>`;
+      });
+    }
+    list.innerHTML = `<table class="admin-cal"><thead><tr><th></th>${days.map((d) => {
+        const dt = new Date(d + 'T00:00:00Z');
+        return `<th class="${dayCls(d)}">${dt.toLocaleDateString('es-VE', { timeZone: 'UTC', weekday: 'narrow' })}<br>${dt.getUTCDate()}</th>`;
+      }).join('')}</tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr><th>Libres</th>${occupied.map((n, i) => `<td class="${dayCls(days[i])}${n >= total ? ' full' : ''}">${total - n}</td>`).join('')}</tr></tfoot></table>`;
   }
 
   async function open(b: Booking | null) {
@@ -98,8 +171,13 @@ import Admin from '../../layouts/Admin.astro';
       && (await api('POST', `/bookings/${el.dataset.del}/cancel`, {}))) load();
   });
   $('new').addEventListener('click', () => open(null));
+  document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view as typeof view)));
+  document.querySelectorAll<HTMLButtonElement>('[data-month]').forEach((b) => b.addEventListener('click', () => {
+    month = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1 + Number(b.dataset.month), 1)).toISOString().slice(0, 7);
+    load();
+  }));
   let timer: number;
   q.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(load, 300); });
   from.addEventListener('change', load);
-  showWho(); load();
+  showWho(); setView(view);
 </script>
